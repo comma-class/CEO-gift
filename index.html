@@ -93,6 +93,7 @@ tr:hover td{background:#faf9f6}
 .var b{margin-left:4px}
 .cab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
 .cab-move{display:flex;gap:4px}
+.loading .panel,.loading .tabs{visibility:hidden}
 .slot-wrap{position:relative;line-height:0;background:#fff;user-select:none}
 .slot-wrap img{width:100%;display:block}
 .slot-x{position:absolute;transform:translate(-50%,-50%);width:15%;aspect-ratio:1;pointer-events:none;max-width:90px}
@@ -238,6 +239,7 @@ tr:hover td{background:#faf9f6}
   <div class="toolbar">
     <input type="text" id="dqt-q" placeholder="🔍 搜尋款式…" oninput="R.dqt()">
     <label class="chk"><input type="checkbox" id="dqt-hide0" onchange="R.dqt()">隱藏 0 庫存</label>
+    <button class="btn btn-green w" id="slotmerge-btn" style="display:none" onclick="mergeSlots()">✕ 套用照片標記</button>
     <button class="btn btn-dark w" onclick="openEdit('dqt',null)">＋ 新增款式</button>
   </div>
   <div id="dqt-out"></div>
@@ -486,12 +488,14 @@ async function pull(){
 }
 async function init(){
   buildTabs();buildToggles();
-  if(SEED)KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(SEED[k]||[])));
-  renderAll();
-  if(!API_URL.startsWith('http')){goLocal();return}
-  MODE='sheet';setSync('','讀取試算表中…');applyRO();
+  const useSeed=()=>{if(SEED)KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(SEED[k]||[])))};
+  if(!API_URL.startsWith('http')){useSeed();goLocal();return}
+  MODE='sheet';setSync('','讀取試算表中…');
+  document.body.classList.add('loading');$('banner').innerHTML='<div class="banner">⏳ 正在讀取最新資料…</div>';
   const ok=await pull();
-  if(!ok&&!lastJSON){goLocal();return}
+  document.body.classList.remove('loading');
+  if(!ok&&!lastJSON){useSeed();goLocal();return}
+  if(dbEmpty)useSeed();
   if(PW){try{await api({action:'check'});CAN_WRITE=true}catch(e){if(e.code==='password')logoutEdit(true)}}
   applyRO();renderAll();renderBanner();
   setInterval(()=>{if(!document.hidden)pull()},30000);
@@ -653,7 +657,7 @@ function dqtView(tab,doubao){
     <div class="stat"><div class="stat-label">有庫存款式</div><div class="stat-val" style="color:var(--green)">${all.filter(i=>total(i)>0).length}</div></div>
     <div class="stat"><div class="stat-label">已送出筆數</div><div class="stat-val">${S.sent.filter(i=>i.kind===kind).length}</div></div>`;
 }
-R.dqt=()=>dqtView('dqt',false);
+R.dqt=()=>{dqtView('dqt',false);const mb=$('slotmerge-btn');if(mb)mb.style.display=slotMergeCandidates().length?'':'none'};
 R.doubao=()=>dqtView('doubao',true);
 function isDone(r){return String(r.reply||'').startsWith('已回禮')}
 R.recv=function(){
