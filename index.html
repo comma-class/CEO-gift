@@ -129,7 +129,7 @@ tr:hover td{background:#faf9f6}
 <div class="header">
   <div>
     <h1>執行長辦公室 — 禮品庫存管理</h1>
-    <div class="header-sub">酒類庫存 · 酒櫃照片 · 酒具 · 收藏酒 · 大謙堂禮盒 · 逗寶禮盒 · 送禮名單 · 禮盒紀錄 · 收禮紀錄 · 已送出品項</div>
+    <div class="header-sub">酒類庫存 · 酒櫃照片 · 酒具 · 收藏酒 · 大謙堂禮盒 · 逗寶禮盒 · 大謙堂-送禮名單 · 精油-送禮名單 · 禮盒紀錄 · 收禮紀錄 · 已送出品項</div>
   </div>
   <div class="hbtns">
     <span class="syncdot" id="syncdot"><i></i><span>連線中…</span></span>
@@ -238,15 +238,34 @@ tr:hover td{background:#faf9f6}
 </section>
 
 <!-- 送禮名單 -->
-<section id="panel-sent" class="panel">
-  <div class="stats" id="sent-stats"></div>
+<section id="panel-sentD" class="panel">
+  <div class="stats" id="sentD-stats"></div>
   <div class="toolbar">
-    <input type="text" id="sent-q" placeholder="🔍 搜尋品項 / 送禮對象…" oninput="R.sent()">
-    <select id="sent-kind" onchange="R.sent()"></select>
-    <button class="btn btn-dark w" onclick="openEdit('sent',null)">＋ 手動新增</button>
+    <input type="text" id="sentD-q" placeholder="🔍 搜尋品項 / 送禮對象…" oninput="R.sentD()">
+    <div style="flex:1"></div>
+    <button class="btn btn-dark w" onclick="openEdit('sent',null,{kind:'大謙堂'})">＋ 手動新增</button>
   </div>
-  <div id="sent-out"></div>
+  <div id="sentD-out"></div>
 </section>
+<section id="panel-sentO" class="panel">
+  <div class="stats" id="sentO-stats"></div>
+  <div class="toolbar">
+    <input type="text" id="sentO-q" placeholder="🔍 搜尋送禮對象…" oninput="R.sentO()">
+    <div style="flex:1"></div>
+    <button class="btn btn-dark w" onclick="openEdit('sent',null,{kind:'精油'})">＋ 手動新增</button>
+  </div>
+  <div id="sentO-out"></div>
+</section>
+<section id="panel-sentX" class="panel">
+  <div class="stats" id="sentX-stats"></div>
+  <div class="toolbar">
+    <input type="text" id="sentX-q" placeholder="🔍 搜尋品項 / 送禮對象…" oninput="R.sentX()">
+    <div style="flex:1"></div>
+    <button class="btn btn-dark w" onclick="openEdit('sent',null,{kind:'酒類'})">＋ 手動新增</button>
+  </div>
+  <div id="sentX-out"></div>
+</section>
+
 
 <!-- 已送出品項 -->
 <section id="panel-gone" class="panel">
@@ -282,7 +301,9 @@ tr:hover td{background:#faf9f6}
 <script>
 // ═════════ STATE ═════════
 const KEYS=['inv','coll','gb','dqt','recv','sent','gone','cab'];
-const TABS=[['inv','🍾 酒類庫存'],['cab','🗄 酒櫃照片'],['tools','🧊 酒具'],['coll','⭐ 收藏酒'],['dqt','🎎 大謙堂禮盒'],['doubao','🧸 逗寶禮盒'],['sent','📤 送禮名單'],['gb','🎁 禮盒紀錄'],['recv','📥 收禮紀錄'],['gone','🗂 已送出品項']];
+const TABS=[['inv','🍾 酒類庫存'],['cab','🗄 酒櫃照片'],['tools','🧊 酒具'],['coll','⭐ 收藏酒'],['dqt','🎎 大謙堂禮盒'],['doubao','🧸 逗寶禮盒'],['sentD','📤 大謙堂-送禮名單'],['sentO','🌿 精油-送禮名單'],['gb','🎁 禮盒紀錄'],['recv','📥 收禮紀錄'],['gone','🗂 已送出品項'],['sentX','📦 其他-送禮紀錄']];
+const SENT_D=['大謙堂','逗寶'], SENT_O=['精油'];
+const sentKindOf=i=>SENT_D.includes(i.kind)?'sentD':SENT_O.includes(i.kind)?'sentO':'sentX';
 const TAB_IDS=TABS.map(t=>t[0]);
 const isTool=i=>i.cat==='其他';
 const isToolPhoto=c=>c.page?c.page==='tools':/杯/.test(c.label||'');
@@ -445,7 +466,7 @@ function goLocal(){
 let CUR='inv';
 function buildTabs(){
   $('tabs').innerHTML=TABS.map(([k,l])=>`<div class="tab" data-k="${k}" onclick="go('${k}')">${l}<span class="n" id="tabn-${k}"></span></div>`).join('');
-  const h=location.hash.slice(1);go(TAB_IDS.includes(h)?h:'inv',true);
+  const h=location.hash.slice(1);go(TAB_IDS.includes(h)?h:(h==='sent'?'sentD':'inv'),true);
   window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TAB_IDS.includes(h)&&h!==CUR)go(h,true)});
 }
 function go(k,noHash){CUR=k;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.k===k));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+k));if(!noHash)history.replaceState(null,'','#'+k);hydratePhotos()}
@@ -615,23 +636,28 @@ R.recv=function(){
     <div class="stat"><div class="stat-label">待回禮</div><div class="stat-val" style="color:#185FA5">${S.recv.filter(i=>!isDone(i)).length}</div></div>
     <div class="stat"><div class="stat-label">顯示中</div><div class="stat-val">${f.length}</div></div>`;
 };
-R.sent=function(){
-  const q=$('sent-q').value.trim().toLowerCase(),kd=$('sent-kind').value;
-  fillSelect('sent-kind','全部類型',uniq(S.sent.map(i=>i.kind)));
-  const f=S.sent.map((x,idx)=>({...x,_i:idx})).filter(i=>match(q,i.item,i.to,i.note)&&(!kd||i.kind===kd))
-    .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b._i-a._i);
-  $('sent-out').innerHTML=`<div class="table-wrap"><table><thead><tr><th>#</th><th>日期</th><th>類型</th><th>品項</th><th>數量</th><th>送禮對象</th><th>備註</th><th class="w"></th></tr></thead><tbody>
-  ${f.map(i=>`<tr><td style="color:var(--mute)">${i.no||''}</td><td style="white-space:nowrap;color:var(--mute)">${esc(i.date)||'—'}</td><td>${badge(i.kind)}</td>
-    <td style="min-width:150px">${esc(i.item)}</td><td class="ctr">${esc(i.qty)||''}</td><td style="font-weight:600;max-width:340px">${esc(i.to)||'—'}</td>
+function itemCount(i){const m=String(i.item||'').match(/\*\s*(\d+)/);return m?n(m[1]):(n(i.qty)||1)}
+function sentView(tab){
+  const q=$(tab+'-q').value.trim().toLowerCase();
+  const all=S.sent.map((x,idx)=>({...x,_i:idx})).filter(i=>sentKindOf(i)===tab);
+  const f=all.filter(i=>match(q,i.item,i.to,i.note,i.date))
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||n(b.no)-n(a.no)||b._i-a._i);
+  const showKind=tab!=='sentO';
+  $(tab+'-out').innerHTML=`<div class="table-wrap"><table><thead><tr><th>#</th><th>日期</th>${showKind?'<th>類型</th>':''}<th>品項</th><th>數量</th><th>送禮對象</th><th>備註</th><th class="w"></th></tr></thead><tbody>
+  ${f.map(i=>`<tr><td style="color:var(--mute)">${i.no||''}</td><td style="white-space:nowrap;color:var(--mute)">${esc(i.date)||'—'}</td>${showKind?`<td>${badge(i.kind)}</td>`:''}
+    <td style="min-width:150px">${esc(i.item)}</td><td class="ctr">${esc(i.qty)||''}</td><td style="font-weight:600;max-width:380px">${esc(i.to)||'—'}</td>
     <td style="font-size:11px;color:var(--mute);max-width:200px">${esc(i.note)||'—'}</td>
-    <td class="w"><button class="btn btn-outline btn-sm" onclick="openEdit('sent','${i.id}')">編輯</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">沒有符合的記錄</td></tr>'}</tbody></table></div>`;
-  const byK=k=>S.sent.filter(i=>i.kind===k).length;
-  $('sent-stats').innerHTML=`
-    <div class="stat"><div class="stat-label">送禮總筆數</div><div class="stat-val">${S.sent.length}</div></div>
-    <div class="stat"><div class="stat-label">大謙堂</div><div class="stat-val">${byK('大謙堂')}</div></div>
-    <div class="stat"><div class="stat-label">精油</div><div class="stat-val">${byK('精油')}</div></div>
-    <div class="stat"><div class="stat-label">酒類 / 禮盒</div><div class="stat-val">${byK('酒類')} / ${byK('禮盒')}</div></div>`;
-};
+    <td class="w"><button class="btn btn-outline btn-sm" onclick="openEdit('sent','${i.id}')">編輯</button></td></tr>`).join('')||`<tr><td colspan="8" class="empty">沒有符合的記錄</td></tr>`}</tbody></table></div>`;
+  const last=all.map(i=>i.date).filter(Boolean).sort().pop()||'—';
+  const byK=k=>all.filter(i=>i.kind===k).length;
+  let st=`<div class="stat"><div class="stat-label">送禮筆數</div><div class="stat-val">${all.length}</div></div>`;
+  if(tab==='sentD')st+=`<div class="stat"><div class="stat-label">大謙堂</div><div class="stat-val">${byK('大謙堂')}</div></div><div class="stat"><div class="stat-label">逗寶</div><div class="stat-val">${byK('逗寶')}</div></div>`;
+  if(tab==='sentO')st+=`<div class="stat"><div class="stat-label">送出精油總數（罐）</div><div class="stat-val">${all.reduce((s,i)=>s+itemCount(i),0)}</div></div>`;
+  if(tab==='sentX')st+=`<div class="stat"><div class="stat-label">酒類 / 禮盒</div><div class="stat-val">${byK('酒類')} / ${byK('禮盒')}</div></div>`;
+  st+=`<div class="stat"><div class="stat-label">最近一筆日期</div><div class="stat-val" style="font-size:16px">${esc(last)}</div></div>`;
+  $(tab+'-stats').innerHTML=st;
+}
+R.sentD=()=>sentView('sentD');R.sentO=()=>sentView('sentO');R.sentX=()=>sentView('sentX');
 R.gone=function(){
   const q=$('gone-q').value.trim().toLowerCase(),g=$('gone-grp').value;
   const f=S.gone.filter(i=>match(q,i.name,i.dest,i.note,i.info)&&(!g||i.group===g));
@@ -685,8 +711,9 @@ R.tools=function(){
 };
 function renderAll(){
   TAB_IDS.forEach(k=>{try{R[k]()}catch(e){console.error(k,e)}});
-  const cnt={inv:S.inv.filter(i=>!isTool(i)).length,tools:S.inv.filter(isTool).length,coll:S.coll.length,gb:S.gb.length,dqt:S.dqt.filter(d=>!isDoubao(d)).length,doubao:S.dqt.filter(isDoubao).length,recv:S.recv.filter(i=>!isDone(i)).length,sent:S.sent.length,gone:S.gone.length,cab:S.cab.filter(c=>!isToolPhoto(c)).length};
+  const cnt={inv:S.inv.filter(i=>!isTool(i)).length,tools:S.inv.filter(isTool).length,coll:S.coll.length,gb:S.gb.length,dqt:S.dqt.filter(d=>!isDoubao(d)).length,doubao:S.dqt.filter(isDoubao).length,recv:S.recv.filter(i=>!isDone(i)).length,sentD:S.sent.filter(i=>sentKindOf(i)==='sentD').length,sentO:S.sent.filter(i=>sentKindOf(i)==='sentO').length,sentX:S.sent.filter(i=>sentKindOf(i)==='sentX').length,gone:S.gone.length,cab:S.cab.filter(c=>!isToolPhoto(c)).length};
   TAB_IDS.forEach(k=>{const el=$('tabn-'+k);if(el)el.textContent=k==='recv'?(cnt.recv?`待回 ${cnt.recv}`:''):cnt[k]});
+  const tx=document.querySelector('.tab[data-k="sentX"]');if(tx)tx.style.display=(cnt.sentX||CUR==='sentX')?'':'none';
   applyRO();hydratePhotos();
 }
 
@@ -787,7 +814,7 @@ function openSend(k,id){
     </div>
     <div class="form-row"><label>送禮對象 *</label><input type="text" id="so_to" placeholder="姓名 / 單位"></div>
     <div class="form-row"><label>備註</label><input type="text" id="so_note" placeholder="場合、是否附紙袋…"></div>
-    <div style="font-size:11px;color:var(--mute)">送出後會自動扣庫存，並記到「送禮名單」。</div>`,
+    <div style="font-size:11px;color:var(--mute)">送出後會自動扣庫存，並記到送禮名單。</div>`,
     `<span></span><div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-dark" onclick="confirmSend()">確認送出</button></div>`);
   setTimeout(()=>$('so_to')&&$('so_to').focus(),50);
 }
@@ -807,7 +834,7 @@ function confirmSend(){
   const kind=k==='inv'?'酒類':k==='gb'?'禮盒':(isDoubao(it)?'逗寶':'大謙堂');
   const no=Math.max(0,...S.sent.filter(s=>s.kind===kind).map(s=>n(s.no)))+1;
   S.sent.push({id:uid('s'),kind,no,date,item:label,qty:String(qty),to,note});
-  save(k);save('sent');closeModal();renderAll();notify(`✓ 已送出 ${qty}，已記入送禮名單`);
+  save(k);save('sent');closeModal();renderAll();notify(`✓ 已送出 ${qty}，已記入「${kind==='大謙堂'||kind==='逗寶'?'大謙堂-送禮名單':'其他-送禮紀錄'}」`);
 }
 
 // ═════════ EXPORT / IMPORT ═════════
@@ -825,7 +852,7 @@ function importJSON(e){
   r.onload=async ev=>{
     let o;try{o=JSON.parse(ev.target.result)}catch(_){return notify('匯入失敗：檔案格式錯誤')}
     const ks=KEYS.filter(k=>Array.isArray(o[k]));if(!ks.length)return notify('檔案裡找不到可匯入的資料');
-    if(!await askConfirm(`匯入會<b>取代</b>目前以下分頁的資料：${ks.map(k=>({inv:'酒類庫存',coll:'收藏酒',gb:'禮盒紀錄',dqt:'大謙堂/逗寶禮盒',recv:'收禮紀錄',sent:'送禮名單',gone:'已送出品項',cab:'酒櫃照片'})[k]).join('、')}。確定匯入？`,'匯入'))return;
+    if(!await askConfirm(`匯入會<b>取代</b>目前以下分頁的資料：${ks.map(k=>({inv:'酒類庫存',coll:'收藏酒',gb:'禮盒紀錄',dqt:'大謙堂/逗寶禮盒',recv:'收禮紀錄',sent:'送禮名單（大謙堂、精油、其他）',gone:'已送出品項',cab:'酒櫃照片'})[k]).join('、')}。確定匯入？`,'匯入'))return;
     ks.forEach(k=>{S[k]=o[k];save(k)});renderAll();notify('⬆ 匯入完成');
   };
   r.readAsText(file);
