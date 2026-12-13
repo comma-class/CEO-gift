@@ -175,7 +175,7 @@ tr:hover td{background:#faf9f6}
     <select id="inv-cat" onchange="R.inv()"></select>
     <select id="inv-loc" onchange="R.inv()"></select>
     <select id="inv-sort" onchange="R.inv()" style="max-width:130px">
-      <option value="default">Excel 原順序</option><option value="cat">按類別分組</option><option value="loc">按位置分組</option>
+      <option value="default">依類別排列（預設）</option><option value="cat">按類別分組（含標題）</option><option value="loc">按位置分組</option>
       <option value="price_desc">價格 高→低</option><option value="price_asc">價格 低→高</option><option value="qty_desc">數量 多→少</option>
     </select>
     <label class="chk"><input type="checkbox" id="inv-hide0" onchange="R.inv()">隱藏 0 庫存</label>
@@ -571,15 +571,15 @@ R.inv=function(){
   fillSelect('inv-cat','全部類別',uniq(S.inv.filter(i=>!isTool(i)).map(i=>i.cat)));
   fillSelect('inv-loc','全部位置',uniq(S.inv.filter(i=>!isTool(i)).map(i=>i.loc)).sort());
   let f=S.inv.filter(i=>!isTool(i)&&match(q,i.name,i.source,i.loc,i.note)&&(!cat||i.cat===cat)&&(!loc||i.loc===loc)&&(!h0||n(i.qty)>0));
-  f=sortBy(f,s);
+  f=s==='default'?byCat(f):sortBy(f,s);
   let html;
   if(VIEW.inv==='table')html=wineTable('inv',f);
-  else if(s==='cat')html=grouped(f,i=>i.cat,i=>wineCard('inv',i));
+  else if(s==='cat')html=grouped(byCat(f),i=>i.cat,i=>wineCard('inv',i));
   else if(s==='loc')html=grouped([...f].sort((a,b)=>(a.loc||'~').localeCompare(b.loc||'~','zh')),i=>i.loc,i=>wineCard('inv',i));
   else html=`<div class="card-grid">${f.map(i=>wineCard('inv',i)).join('')||'<div class="empty">沒有符合的品項</div>'}</div>`;
   $('inv-out').innerHTML=html;
   const drinks=S.inv.filter(i=>i.cat!=='其他');
-  const giftable=drinks.filter(i=>n(i.qty)>=2);
+  const giftable=byCat(drinks.filter(i=>n(i.qty)>=2));
   $('inv-giftable').innerHTML=giftable.length?giftable.map(i=>`<div class="giftable-card" onclick="${CAN_WRITE?`openSend('inv','${i.id}')`:`openEdit('inv','${i.id}')`}">
       <div class="gthumb">${imgTag(i.img,'🍾')}</div>
       <div style="flex:1;min-width:0"><div class="gname">${esc(i.name)}</div><div class="gqty">×${n(i.qty)} 瓶 <span class="w" style="font-size:10px;color:var(--mute);font-weight:400">點擊送出</span></div></div>
@@ -774,7 +774,8 @@ function askConfirm(msg,okLabel='確定'){return new Promise(res=>{
   $('cf-no').onclick=()=>{closeModal();res(false)};$('cf-yes').onclick=()=>{closeModal();res(true)};
 })}
 
-const WINE_CATS=['威士忌','梅酒','高粱酒','紅酒','白酒','氣泡酒/香檳','茅台酒','清酒','其他'];
+function byCat(list){const o=c=>{const i=WINE_CATS.indexOf(c);return i<0?99:i};return list.map((x,i)=>[x,i]).sort((a,b)=>o(a[0].cat)-o(b[0].cat)||a[1]-b[1]).map(x=>x[0])}
+const WINE_CATS=['威士忌','清酒','梅酒','高粱酒','紅酒','白酒','氣泡酒/香檳','茅台酒','其他'];
 const F={
   inv:[['name','品名','text',1],['cat','類別','select',0,WINE_CATS],['vol','容量'],['abv','酒精度'],['price','單價（NT$）','number'],['qty','數量','number'],['loc','存放位置','text',0,null,'loclist'],['bag','紙袋'],['source','收禮來源'],['priceNote','價格備註'],['note','備註','textarea'],['img','照片','img']],
   coll:[['name','品名','text',1],['cat','類別','select',0,WINE_CATS],['vol','容量'],['abv','酒精度'],['price','單價（NT$）','number'],['qty','數量','number'],['loc','存放位置'],['bag','紙袋'],['source','來源'],['note','備註（填「不送禮」會顯示標籤）','textarea'],['img','照片','img']],
